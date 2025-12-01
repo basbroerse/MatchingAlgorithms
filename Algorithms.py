@@ -293,6 +293,39 @@ class IntegerLinearProgram(Algorithms):
             m.addConstr(t <= 1)
         
         return m
+    
+    def addCosts(self,students,schools,outside_prefs,w):
+        cost_matrix = []
+        n = len(students)
+        k = len(schools)
+        
+        for i in range(n):
+            student = students[i]
+            cost = []
+            
+            for j in range(k):
+                school_name = j+1
+                school = schools[j]
+                
+                # find how high the student ranked the school
+                if school_name in student.prefs:
+                    student_rank = student.prefs.index(school_name) + 1
+                else:
+                    student_rank = outside_prefs
+                
+                # find how high the school ranked the student                
+                if student.name in school.prefs:
+                    school_rank = school.prefs.index(student.name)
+                else:
+                    print('Whoops, this student was not ranked by the school!')
+                    print(student.name, school.name, school.prefs)
+                
+                c = w*student_rank + (1-w)*school_rank
+                cost.append(c)
+                
+            cost_matrix.append(cost)
+        
+        return cost_matrix
 
     def getResults(self,m,x,students,schools):        
         n = len(students)
@@ -309,35 +342,17 @@ class IntegerLinearProgram(Algorithms):
                     break
                 
             if student not in self.accepted:
-                self.no_schools_left.append(student)
-               
-    def run(self):
+                self.no_schools_left.append(student)            
+    
+    def run(self, weight):
         students = self.students.copy()
         schools  = self.schools.copy()
-        outside_prefs = 10
         
-        # set up a matrix of student preferences that fits the optimization problem
-        prefs = []
         n = len(students)
         k = len(schools)
         
-        for i in range(n):
-            student = students[i]
-            p = []
-            
-            for j in range(k):
-                if j+1 in student.prefs:
-                    if j+1 == student.prefs[0]:
-                        p.append(1)
-                    elif j+1 == student.prefs[1]:
-                        p.append(2)
-                    elif j+1 == student.prefs[2]:
-                        p.append(3)
-                else:
-                    p.append(outside_prefs)
-            
-            prefs.append(p)
-                
+        outside_prefs = k   # the r-value for topics outside the student's top 3
+        
         # model
         GRB_LICENSE_FILE = 'C:\gurobi\gurobi.lic'
         
@@ -352,11 +367,14 @@ class IntegerLinearProgram(Algorithms):
         # add constraints
         m = self.addConstraints(m,x,students,schools)
         
+        # set up the cost matrix
+        costs = self.addCosts(students,schools,outside_prefs,weight)
+        
         # setting the objective and solving it
         obj = 0
         for i in range(n):
             for j in range(k):
-                obj += (prefs[i][j] * x[i,j])
+                obj += (costs[i][j] * x[i,j])
         
         m.setObjective(obj, gp.GRB.MINIMIZE)
         m.optimize()

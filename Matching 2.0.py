@@ -354,8 +354,8 @@ def printResults(first_choice, second_choice, third_choice, not_placed):
     print('Percentage of students placed at their third choice: %.3f' %third)
     print('Percentage of students not placed in their top 3: %.3f' %n_placed)
     
-def simulate(students, topics, algorithm, tie_breaker, n, n_rank, available_topics):
-    # create a list to store results
+def simulate(students, topics, algorithm, tie_breaker, n, n_rank, available_topics, weight=None):
+    # create lists to store results
     first_choice = []
     second_choice = []
     third_choice = []
@@ -367,7 +367,10 @@ def simulate(students, topics, algorithm, tie_breaker, n, n_rank, available_topi
             
         if prefsAreValid(student_list):
             matching = algorithm(student_list, topic_list, [], [], 0, 0)
-            matching.run()
+            if algorithm == IntegerLinearProgram:
+                matching.run(weight)
+            else:
+                matching.run()
             res = trackResults(student_list)
             first_choice.append(res[0])
             second_choice.append(res[1])
@@ -445,43 +448,34 @@ def printNumericalResults(names, results):
             cost = numericalResults(res, penalty)
             print('%.3f' %cost)
             print('\n')
-        
-def main():
-    file = 'Assignment TSCM.dat.txt'
-    n = 1000
-    n_rank = 3                  # number of schools/topics the students need to rank
-    add_prefs = 'unpopular'     # either 'random' or 'unpopular', depending on how we want to handle students who didn't give proper preferences
+
+def executeTraditional(names, algs, pref_handler, topics, students, n, n_rank):
+    results = []        # list to store the results
     
-    f = open(file)
-    supervisors, topics, students = preProcess(f.read())
-    f.close()
+    # print some stuff so we can keep track of the process
+    print('Running the simulation for the following algorithms:', names)
+    print('With preference policy:', pref_handler)
     
-    names = ['Boston-STB', 'Boston-MTB', 'DA-STB', 'DA-MTB', 'TTC', 'ILP']
-    algs = [Boston, Boston, DeferredAcceptance, DeferredAcceptance, TopTradingCycles, IntegerLinearProgram]
-    #names = ['IntegerLinearProgram-STB', 'IntegerLinearProgram-MTB']
-    #algs = [IntegerLinearProgram, IntegerLinearProgram]
-    num_of_algs = len(algs)
-    
-    results = []
-    
-    for index in range(num_of_algs):
+    for index in range(len(names)):
         start = time.time()
         
         name = names[index]
         print(name)
+        
+        # check which schools/topics should be given to students who handid in incorrect preferences
+        if 'Random' in pref_handler:
+            available_topics = list(range(1,len(topics)+1))
+        elif 'Unpopular' in pref_handler:
+            available_topics = deletePopularTopics(students)            
+        else:
+            print('Something went wrong with specifying how to handle incomplete preferences:', pref_handler)
+        
+        # set the tie breaker
         if 'STB' in name:
             tie_breaker = 'STB'
         else:
             tie_breaker = 'MTB'
-        
-        # check which schools/topics should be given to students who handid in incorrect preferences
-        if add_prefs == 'unpopular':
-            available_topics = deletePopularTopics(students)
-        elif add_prefs == 'random':
-            available_topics = list(range(1,len(topics)+1))
-        else:
-            print('Something went wrong with specifying how to handle incomplete preferences:', add_prefs)
-                            
+            
         data = simulate(students, topics, algs[index], tie_breaker, n, n_rank, available_topics)
     
         duration = time.time() - start
@@ -491,6 +485,76 @@ def main():
     
     plotCumulativeResults(names, results)
     printNumericalResults(names, results)
+
+def executeILP(names, pref_handler, topics, students, n, n_rank):
+    alg = IntegerLinearProgram
+        
+    results = []        # list to store the results
+    
+    # print some stuff so we can keep track of the process
+    print('Running the simulation Integer Linear Programming')
+    print('With preference policy:', pref_handler)
+    print('Weight:')
+    
+    for index in range(len(names)):
+        start = time.time()
+        
+        name = names[index]
+        print(name)
+        
+        # check which schools/topics should be given to students who handid in incorrect preferences
+        if 'Random' in pref_handler:
+            available_topics = list(range(1,len(topics)+1))
+        elif 'Unpopular' in pref_handler:
+            available_topics = deletePopularTopics(students)            
+        else:
+            print('Something went wrong with specifying how to handle incomplete preferences:', pref_handler)
+         
+        # set the tie breaker
+        if 'STB' in name:
+            tie_breaker = 'STB'
+        else:
+            tie_breaker = 'MTB'
+        
+        w = name.split('=')[-1]
+        weight = float(w)
+                    
+        data = simulate(students, topics, alg, tie_breaker, n, n_rank, available_topics, weight)
+    
+        duration = time.time() - start
+        print('\nThe simulation took %.3f seconds\n\n' %duration)
+        
+        results.append(data)
+    
+    plotCumulativeResults(names, results)
+    printNumericalResults(names, results)
+        
+def main():
+    n = 1000            # amount of simulations to run
+    n_rank = 3          # number of schools/topics the students need to rank
+    
+    # read and process the data
+    file = 'Assignment TSCM.dat.txt'
+        
+    f = open(file)
+    supervisors, topics, students = preProcess(f.read())
+    f.close()
+    
+    # lists of different algorithms and properties to run the simulations over
+    trad_names = ['Boston-STB', 'Boston-MTB', 'DA-STB', 'DA-MTB', 'TTC']
+    trad_algs = [Boston, Boston, DeferredAcceptance, DeferredAcceptance, TopTradingCycles]
+    
+    ILP_names = ['ILP-STB w=1.0', 'ILP-MTB w=1.0', 'ILP-STB w=0.75', 'ILP-MTB w=0.75', 'ILP-STB w=0.5', 'ILP-MTB w=0.5']
+    
+    pref_handlers = ['Random preference assignment', 'Unpopular preference assignment']
+    
+    # run the simulations for the traditional algorithm
+    for pref_handler in pref_handlers:
+        executeTraditional(trad_names, trad_algs, pref_handler, topics, students, n, n_rank)
+    
+    # run the simulations for ILP
+    for pref_handler in pref_handlers:
+        executeILP(ILP_names, pref_handler, topics, students, n, n_rank)
     
 if __name__ == "__main__":
     main()
