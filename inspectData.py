@@ -26,7 +26,7 @@ def processBlock(title, text):
 
     n = len(lines)
 
-    for i in range(1, n-1):     # disregard first and final element, these are extra
+    for i in range(1, n-1):     # disregard first and final element; these are extra
         line = lines[i].strip('<>')
         elems = line.split(',')
 
@@ -65,8 +65,7 @@ def preProcess(text):
     for (title, date) in zip(titles, data):
         ids, names, clean_data = processBlock(title, date)
 
-        df = pd.DataFrame((names, clean_data), index=[
-                          'name', 'info']).transpose()
+        df = pd.DataFrame((names, clean_data), index=['name', 'info']).transpose()
         dfs.append(df)
 
     return dfs[0], dfs[1], dfs[2]
@@ -97,7 +96,6 @@ def checkStudent(student):
     # check what happened and return an integer to be used for classification in the checkPrefs method
     if first == 0 and second == 0 and third == 0:
         if other == 0:
-            # print('Student %s did not register any preferences' %name)
             return 0
         else:
             print('Student %s did not register their preferences correctly' % name)
@@ -120,7 +118,6 @@ def checkStudent(student):
         print(name, prefs)
         return 'Something strange happened'
 
-
 def inspectPrefs(students):
     m = 0
     n = len(students)
@@ -138,14 +135,11 @@ def inspectPrefs(students):
             m += 1
             ind = checkStudent(student)
             mistakes[ind] += 1
-            #print('Student %i did not register their preferences correctly.' %i)
 
     print('\nIn total, %i out of %i students incorrectly registered their preferences.' % (m, n))
     print('%i students did not register any preferences' % mistakes[0])
-    print('%i students picked only one or two topics' %
-          (mistakes[1]+mistakes[2]))
+    print('%i students picked only one or two topics' %(mistakes[1]+mistakes[2]))
     print('%i students picked too many topics' % mistakes[3])
-
 
 def checkTopics(students):
     n = len(students)
@@ -163,7 +157,6 @@ def checkTopics(students):
                 count[pref-1] += 1
 
         if sum(count) > 0:
-            #print('Topic %i was ranked 1st %i times, 2nd %i times and 3rd %i times.' %(i+1, count[0], count[1], count[2]))
             print('Topic %i was ranked %i times.' %(i+1, (count[0]+count[1]+count[2])))
             chosen += 1
 
@@ -171,8 +164,7 @@ def checkTopics(students):
 
 
 def inspectData(students):
-    # first, check if students correctly registered their preferences
-    inspectPrefs(students)
+    inspectPrefs(students)  # first, check if students correctly registered their preferences
     checkTopics(students)   # second, compute preferences per topic
 
 def main():

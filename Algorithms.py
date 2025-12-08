@@ -75,7 +75,7 @@ class Boston(Algorithms):
         to_be_placed = self.students.copy()     # list of students that are not yet assigned to a school
         schools_w_spots = self.schools.copy()   # list of schools that have spots available
         
-        while((len(self.accepted) + len(self.no_schools_left)) < len(self.students)):
+        while((len(self.accepted) + len(self.no_schools_left)) < len(self.students)):   # check if we need another iteration or not
             self.iterations+=1
             
             for student in to_be_placed:            
@@ -113,12 +113,12 @@ class Boston(Algorithms):
                 
                 school.applicants.clear()       # clear the list of applicants
                 school.waitlist.clear()         # clear the waitinglist
-        
-        #self.printResults(self.iterations, self.accepted, self.no_schools_left)
-
 
 class TopTradingCycles(Algorithms):
     def point(self,node,students,schools):
+        '''
+        Returns the node the current node is pointing at; a school when the current node is a student, a student when the current node is a school
+        '''
         if node in students:
             return node.topSchool(schools)
         elif node in schools:
@@ -127,15 +127,21 @@ class TopTradingCycles(Algorithms):
             print('Something went wrong! Found a node that is neither a student nor a school.')
     
     def walk(self,path,node,students,schools):
-        if node in path:
+        '''
+        Returns a path over the nodes (students and schools) that ends in a cycle
+        '''
+        if node in path:        # there is a cycle
             path.append(node)
             return path
-        else:
+        else:                   # no cycle yet
             path.append(node)
             next_node = self.point(node,students,schools)
             return self.walk(path,next_node,students,schools)
     
     def deleteTail(self,path):
+        '''
+        Returns only the cycle part of a path
+        '''
         path.reverse()      # reverse the path so we have the cycle at the start
         cycle = []
         
@@ -149,16 +155,19 @@ class TopTradingCycles(Algorithms):
         return cycle
     
     def sameCycles(self,x,y):
+        '''
+        Checks if two cycles are the same (but with different starting points)
+        '''
         m = len(x)
         n = len(y)
 
-        if m != n:
+        if m != n:              # different length, so they are not the same
             return False
         else:
-            k = int(n/2 - 1)
+            k = int(n/2 - 1)    # number of steps needed to compare the cycles
             
-            # move the first two elements of y to the back of the list and compare to x
             for i in range(k):  
+                # move the first two elements of y to the back of the list and compare to x
                 a = y.pop(0)
                 y.append(a) 
                 
@@ -171,6 +180,9 @@ class TopTradingCycles(Algorithms):
         return False
     
     def findCycles(self,students,schools):
+        '''
+        Returns a list of unique cycles found in this iteration of the algorithms
+        '''
         cycles = []
         unique_cycles = []
             
@@ -185,7 +197,7 @@ class TopTradingCycles(Algorithms):
             
         # make sure each cycle starts with a student and ends with a school
         # this makes it easier to work with the cycle later, but also allows us to compare cycles to each other that were found from different starting points
-        ## note that cycles start and finish with the same node, i.e. if the list starts with student A, it finishes with student A as well
+        # note that cycles start and finish with the same node, i.e. if the list starts with student A, it finishes with student A as well
         for cycle in cycles:
             firstNode = cycle[0]
             
@@ -208,25 +220,19 @@ class TopTradingCycles(Algorithms):
                 if not cycle_is_same:
                     unique_cycles.append(cycle)
          
-        '''
-        # print unique cycles so we can manually check if no mistakes were made
-        for c in unique_cycles:
-            print('We have a cycle consisting of:')
-            for el in c:
-                print('-', el.name)
-        '''
         return unique_cycles
     
     def checkForSpots(self, student, schools, schools_w_spots):
+        '''
+        Checks if the student's top school still has spots available
+        If not, returns the new favorite school
+        '''
         top_school = student.topSchool(schools)
         
         if top_school == 0 or top_school in schools_w_spots:    # student has either been rejected everywhere or wants to apply to a school that has spots left
             return top_school
         elif top_school not in schools_w_spots:
             student.applied.append(top_school)                  # track student's application so we can move on to the next school on their list
-            #print(top_school)
-            #print('Added an application',student.name,top_school.name)
-            #print('Student preferences:', student.prefs)
             new_school = self.checkForSpots(student, schools, schools_w_spots)
             return new_school
         else:
@@ -239,7 +245,6 @@ class TopTradingCycles(Algorithms):
                 
         while((len(self.accepted) + len(self.no_schools_left)) < len(self.students)):
             self.iterations+=1
-            #print('\nIteration',self.iterations) 
             
             cycles = self.findCycles(to_be_placed,schools_w_spots)
 
@@ -263,45 +268,54 @@ class TopTradingCycles(Algorithms):
             # if not: store them in a list so we can remove them afterwards
             to_be_removed = []
             for student in to_be_placed:
-                #print('Lets check out student', student.name)
                 top_school = self.checkForSpots(student, self.schools, schools_w_spots)
                 
                 # if they have no available schools left, store them in a list so we can remove them from the algorithm afterwards
                 if top_school == 0:
-                    #print('Lets take out student', student.name)
                     to_be_removed.append(student)
             
+            # remove the students from the algorithm
             for student in to_be_removed:
                 self.no_schools_left.append(student)
                 to_be_placed.remove(student)
                          
-        #self.printResults(self.iterations, self.accepted, self.no_schools_left)
-
 class IntegerLinearProgram(Algorithms):
     def addConstraints(self,m,x,students,schools):
+        '''
+        Adds constraints to the ILP and returns the updated model
+        '''
+        
         n = len(students)
         k = len(schools)
         
-        # first, make sure each students is assigned to one topic
+        assign = 1          # number of schools/topics students should be assigned to
+        
+        # first, make sure each students is assigned to the proper amount of schools (usually 1)
         for i in range(n):
             s = sum(x[i,j] for j in range(k))
-            m.addConstr(s == 1)
+            m.addConstr(s == assign)
 
-        # second, make sure each topic is assigned to only one student    
+        # second, make sure each school's seat number is respected    
         for i in range(k):
+            school = schools[i]
+            seats = school.seats
             t = sum(x[j,i] for j in range(n))
-            m.addConstr(t <= 1)
+            m.addConstr(t <= seats)
         
         return m
     
     def addCosts(self,students,schools,outside_prefs,w):
+        '''
+        Returns the cost matrix needed to compute the objective value
+        '''
+        
         cost_matrix = []
         n = len(students)
         k = len(schools)
         
         for i in range(n):
             student = students[i]
-            cost = []
+            cost = []               # list to store the costs for each school that student i might be matched with
             
             for j in range(k):
                 school_name = j+1
@@ -320,10 +334,10 @@ class IntegerLinearProgram(Algorithms):
                     print('Whoops, this student was not ranked by the school!')
                     print(student.name, school.name, school.prefs)
                 
-                c = w*student_rank + (1-w)*school_rank
-                cost.append(c)
+                c = w*student_rank + (1-w)*school_rank      # compute the cost for the i,j-pair
+                cost.append(c)                              # add c_i,j to the cost list for the student
                 
-            cost_matrix.append(cost)
+            cost_matrix.append(cost)                        # add the row to the cost matrix
         
         return cost_matrix
 
@@ -380,6 +394,4 @@ class IntegerLinearProgram(Algorithms):
         m.optimize()
         self.getResults(m,x,students,schools)
         
-        m.dispose()   
-        
-        #self.printResults(self.iterations, self.accepted, self.no_schools_left)
+        m.dispose()
